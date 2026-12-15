@@ -1,0 +1,10 @@
+{
+  "name": "Qwen Local Chat",
+  "short_name": "Qwen Chat",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101114",
+  "theme_color": "#101114",
+  "description": "Offline-capable local Qwen3 chat in your browser."
+}

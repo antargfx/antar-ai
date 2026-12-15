@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="Private, offline-capable Qwen3-1.7B chat running locally in your browser.">
+  <title>Qwen Local Chat</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <style>
+    :root{color-scheme:dark;--bg:#101114;--panel:#17191e;--panel2:#20232a;--line:#2b2f38;--text:#f2f3f5;--muted:#9ba2ad;--accent:#d8f36a;--user:#272c34;--assistant:#17191e}
+    *{box-sizing:border-box}
+    html,body{margin:0;width:100%;height:100%;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    body{display:flex;flex-direction:column;min-height:100dvh}
+    button,textarea,select{font:inherit}
+    button{cursor:pointer}
+    .top{height:62px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px;background:rgba(16,17,20,.96)}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.1px}
+    .logo{width:30px;height:30px;border-radius:10px;background:var(--accent);color:#14160c;display:grid;place-items:center;font-weight:900}
+    .top-right{display:flex;align-items:center;gap:8px}
+    .status{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:7px}
+    .dot{width:7px;height:7px;border-radius:50%;background:#777}
+    .dot.ok{background:#8edb83}.dot.warn{background:#e5bd61}.dot.bad{background:#e47777}
+    .iconbtn,.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:9px 12px}
+    .iconbtn{width:38px;height:38px;padding:0;font-size:18px}
+    main{flex:1;min-height:0;display:flex;flex-direction:column;max-width:900px;width:100%;margin:0 auto}
+    #messages{flex:1;overflow:auto;padding:22px 16px 28px;display:flex;flex-direction:column;gap:18px;scroll-behavior:smooth}
+    .welcome{margin:auto;max-width:560px;text-align:center;padding:30px 12px}
+    .welcome-mark{margin:0 auto 18px;width:54px;height:54px;border-radius:18px;background:var(--accent);color:#16180e;display:grid;place-items:center;font-size:25px;font-weight:900}
+    .welcome h1{font-size:25px;margin:0 0 9px;letter-spacing:-.7px}
+    .welcome p{color:var(--muted);line-height:1.6;margin:0}
+    .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:22px}
+    .chip{background:var(--panel);border:1px solid var(--line);color:#c7ccd4;border-radius:999px;padding:9px 12px;font-size:12px}
+    .msg{display:flex;gap:11px;align-items:flex-start;max-width:100%}
+    .avatar{width:29px;height:29px;flex:none;border-radius:10px;display:grid;place-items:center;font-size:12px;font-weight:800}
+    .msg.user .avatar{background:#39414d;color:#fff}.msg.assistant .avatar{background:var(--accent);color:#16180e}
+    .bubble{min-width:0;max-width:calc(100% - 40px);padding:2px 0;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+    .msg.user .bubble{background:var(--user);border:1px solid #333945;border-radius:4px 14px 14px 14px;padding:11px 14px}
+    .msg.assistant .bubble{padding:2px 0}
+    .bubble code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#252932;padding:2px 5px;border-radius:5px;font-size:.9em}
+    .bubble pre{background:#0b0c0f;border:1px solid var(--line);padding:13px;border-radius:10px;overflow:auto;white-space:pre;font-size:13px}
+    .composer-wrap{padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+    .composer{border:1px solid #3a3f49;background:var(--panel);border-radius:17px;padding:10px;display:flex;gap:9px;align-items:flex-end}
+    #prompt{flex:1;resize:none;min-height:42px;max-height:150px;border:0;outline:0;background:transparent;color:var(--text);padding:9px 7px;line-height:1.45}
+    #prompt::placeholder{color:#747c88}
+    #send{background:var(--accent);color:#16180e;border:0;border-radius:12px;width:42px;height:42px;font-weight:900;font-size:18px}
+    #send:disabled{opacity:.45;cursor:not-allowed}
+    .foot{font-size:11px;color:#777f8b;text-align:center;padding:8px 2px 0}
+    .setup{margin:12px 14px 0;padding:13px 14px;border:1px solid var(--line);border-radius:13px;background:var(--panel);display:flex;flex-direction:column;gap:10px}
+    .setup-head{display:flex;justify-content:space-between;gap:10px;align-items:center}
+    .setup-title{font-size:13px;font-weight:700}
+    .setup-copy{font-size:12px;color:var(--muted);line-height:1.5}
+    .actions{display:flex;flex-wrap:wrap;gap:8px}
+    .primary{background:var(--accent);color:#16180e;border-color:var(--accent);font-weight:700}
+    .danger{border-color:#6d3838;color:#ffaaaa}
+    #progress{height:5px;border-radius:10px;background:#2b3038;overflow:hidden;display:none}
+    #progress>i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+    #log{font-size:11px;color:#aeb5c0;white-space:pre-wrap;max-height:80px;overflow:auto}
+    .settings{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+    select{background:#22262d;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px}
+    @media(min-width:700px){#messages{padding-left:28px;padding-right:28px}.setup{margin-left:28px;margin-right:28px}}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><div class="logo">Q</div><span>Qwen Local Chat</span></div>
+    <div class="top-right">
+      <div class="status"><span id="dot" class="dot"></span><span id="status">Not loaded</span></div>
+      <button class="iconbtn" id="newChat" title="New chat" aria-label="New chat">＋</button>
+    </div>
+  </header>
+
+  <section class="setup" id="setup">
+    <div class="setup-head"><div class="setup-title">Local model setup</div><span id="webgpuLabel" class="setup-copy">Checking WebGPU…</span></div>
+    <div class="setup-copy" id="setupCopy">Connect once to download the Qwen3-1.7B quantized model. The model is stored in Chrome's local browser cache for later offline use.</div>
+    <div class="actions">
+      <button class="btn primary" id="loadBtn">Download &amp; load model</button>
+      <button class="btn" id="checkBtn">Check storage</button>
+      <button class="btn" id="clearBtn">Clear model cache</button>
+    </div>
+    <div id="progress"><i id="progressBar"></i></div>
+    <div id="log" aria-live="polite"></div>
+    <div class="settings">
+      <label for="tokens">Response length</label>
+      <select id="tokens"><option value="128">128 tokens</option><option value="256" selected>256 tokens</option><option value="384">384 tokens</option><option value="512">512 tokens</option></select>
+      <span>WebGPU · q4f16 · browser cache</span>
+    </div>
+  </section>
+
+  <main>
+    <section id="messages" aria-live="polite">
+      <div class="welcome" id="welcome">
+        <div class="welcome-mark">Q</div>
+        <h1>What would you like to explore?</h1>
+        <p>Qwen3-1.7B runs on your device. After the initial model download, chatting can work without an internet connection.</p>
+        <div class="chips">
+          <button class="chip" data-prompt="Explain a difficult concept in simple terms.">Explain a concept</button>
+          <button class="chip" data-prompt="Help me brainstorm five original creative ideas.">Brainstorm ideas</button>
+          <button class="chip" data-prompt="Write a small JavaScript function and explain it.">Write code</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="composer-wrap">
+    <div class="composer">
+      <textarea id="prompt" rows="1" placeholder="Message Qwen…" disabled></textarea>
+      <button id="send" disabled aria-label="Send message">↑</button>
+    </div>
+    <div class="foot">Runs locally in this browser · Your messages are not sent to an AI server</div>
+  </div>
+
+  <script type="module">
+    import { pipeline, env, TextStreamer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2";
+
+    const MODEL_ID = "onnx-community/Qwen3-1.7B-ONNX";
+    const $ = (id) => document.getElementById(id);
+    let generator = null;
+    let busy = false;
+    let history = [];
+    let currentAssistantNode = null;
+    let generatedText = "";
+
+    env.useBrowserCache = true;
+    env.allowRemoteModels = true;
+    env.allowLocalModels = false;
+    env.backends.onnx.wasm.numThreads = 1;
+
+    function setStatus(text, kind="") {
+      $("status").textContent = text;
+      $("dot").className = "dot" + (kind ? " " + kind : "");
+    }
+    function log(text) {
+      $("log").textContent = text;
+    }
+    function setProgress(value) {
+      $("progress").style.display = "block";
+      $("progressBar").style.width = Math.max(0, Math.min(100, value)) + "%";
+    }
+    function showMessage(role, text) {
+      $("welcome")?.remove();
+      const row = document.createElement("div");
+      row.className = "msg " + role;
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.textContent = role === "user" ? "You" : "Q";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text || "";
+      row.append(avatar, bubble);
+      $("messages").append(row);
+      $("messages").scrollTop = $("messages").scrollHeight;
+      return bubble;
+    }
+    function setBusy(value) {
+      busy = value;
+      $("send").disabled = value || !generator;
+      $("prompt").disabled = value || !generator;
+      $("loadBtn").disabled = value;
+      if (!value) $("prompt").focus();
+    }
+
+    async function checkDevice() {
+      const supported = !!navigator.gpu;
+      $("webgpuLabel").textContent = supported ? "WebGPU detected" : "WebGPU unavailable";
+      $("webgpuLabel").style.color = supported ? "#9bdb8e" : "#e5bd61";
+      if (navigator.storage?.estimate) {
+        const e = await navigator.storage.estimate();
+        const gb = (e.quota || 0) / 1e9;
+        const used = (e.usage || 0) / 1e9;
+        log(`Browser storage: ${used.toFixed(2)} GB used / ${gb.toFixed(2)} GB available (estimate).`);
+      }
+      return supported;
+    }
+
+    async function loadModel() {
+      if (generator || busy) return;
+      if (!navigator.gpu) {
+        log("WebGPU is not available in this Chrome session. Update Chrome, check Android system updates, and verify WebGPU support before loading this model.");
+        setStatus("WebGPU required", "warn");
+        return;
+      }
+      setBusy(true);
+      setStatus("Loading model", "warn");
+      log("Initializing Transformers.js and loading Qwen3-1.7B q4f16. First download is about 1.43 GB plus tokenizer/runtime files. Keep Chrome open and use a stable connection.");
+      setProgress(1);
+      try {
+        generator = await pipeline("text-generation", MODEL_ID, {
+          device: "webgpu",
+          dtype: "q4f16",
+          progress_callback: (p) => {
+            if (p.status === "progress" && typeof p.progress === "number") {
+              setProgress(p.progress);
+              log(`${p.file || "Model file"}: ${p.progress.toFixed(1)}%`);
+            } else if (p.status) {
+              log(`${p.status}${p.file ? ": " + p.file : ""}`);
+            }
+          }
+        });
+        setProgress(100);
+        setStatus("Model ready", "ok");
+        log("Qwen3-1.7B is ready. The model files are cached by the browser. You can now disconnect and test offline.");
+        $("setupCopy").textContent = "Model loaded. Keep this browser's site data/cache intact to use it offline.";
+        $("prompt").disabled = false;
+        $("send").disabled = false;
+      } catch (err) {
+        generator = null;
+        setStatus("Load failed", "bad");
+        log("Model loading failed:\n" + (err?.message || String(err)) + "\n\nCheck free storage, WebGPU support, and network stability. If the browser tab was suspended, reload and try again.");
+      } finally {
+        setBusy(false);
+        $("loadBtn").disabled = !!generator;
+      }
+    }
+
+    async function sendMessage(text) {
+      const prompt = text.trim();
+      if (!prompt || !generator || busy) return;
+      history.push({ role: "user", content: prompt });
+      showMessage("user", prompt);
+      const answerBubble = showMessage("assistant", "");
+      currentAssistantNode = answerBubble;
+      generatedText = "";
+      setBusy(true);
+      setStatus("Generating", "warn");
+      try {
+        const recent = history.slice(-12);
+        const chatPrompt = generator.tokenizer.apply_chat_template(recent, {
+          tokenize: false,
+          add_generation_prompt: true,
+          enable_thinking: false
+        });
+        const streamer = new TextStreamer(generator.tokenizer, {
+          skip_prompt: true,
+          callback_function: (chunk) => {
+            generatedText += chunk;
+            answerBubble.textContent = generatedText;
+            $("messages").scrollTop = $("messages").scrollHeight;
+          }
+        });
+        await generator(chatPrompt, {
+          max_new_tokens: Number($("tokens").value),
+          do_sample: true,
+          temperature: 0.7,
+          top_p: 0.8,
+          repetition_penalty: 1.05,
+          streamer
+        });
+        const finalText = generatedText.trim() || "(No text was generated.)";
+        answerBubble.textContent = finalText;
+        history.push({ role: "assistant", content: finalText });
+        history = history.slice(-12);
+        try { localStorage.setItem("qwen-local-chat-history", JSON.stringify(history)); } catch {}
+        setStatus("Model ready", "ok");
+      } catch (err) {
+        answerBubble.textContent = "Generation error: " + (err?.message || String(err));
+        setStatus("Generation error", "bad");
+      } finally {
+        setBusy(false);
+        currentAssistantNode = null;
+      }
+    }
+
+    $("loadBtn").addEventListener("click", loadModel);
+    $("checkBtn").addEventListener("click", async () => {
+      await checkDevice();
+      if (navigator.storage?.persist) {
+        const granted = await navigator.storage.persist();
+        log(($("log").textContent || "") + `\nPersistent storage permission: ${granted ? "granted" : "not granted"}.`);
+      }
+    });
+    $("clearBtn").addEventListener("click", async () => {
+      if (!confirm("Clear cached model files for this site? You will need to download the model again.")) return;
+      try {
+        const keys = await caches.keys();
+        for (const key of keys) if (key.toLowerCase().includes("transformers")) await caches.delete(key);
+        localStorage.removeItem("qwen-local-chat-history");
+        log("Requested deletion of Transformers.js cache. Reload the page after clearing.");
+      } catch (e) { log("Could not clear cache: " + e.message); }
+    });
+    $("send").addEventListener("click", () => {
+      const value = $("prompt").value;
+      $("prompt").value = "";
+      $("prompt").style.height = "auto";
+      sendMessage(value);
+    });
+    $("prompt").addEventListener("input", () => {
+      $("prompt").style.height = "auto";
+      $("prompt").style.height = Math.min($("prompt").scrollHeight, 150) + "px";
+    });
+    $("prompt").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        if (!$("send").disabled) $("send").click();
+      }
+    });
+    $("newChat").addEventListener("click", () => {
+      history = [];
+      $("messages").innerHTML = `<div class="welcome" id="welcome"><div class="welcome-mark">Q</div><h1>New conversation</h1><p>Ask Qwen3-1.7B anything.</p></div>`;
+      try { localStorage.removeItem("qwen-local-chat-history"); } catch {}
+    });
+    document.querySelectorAll("[data-prompt]").forEach(btn => btn.addEventListener("click", () => {
+      $("prompt").value = btn.dataset.prompt;
+      $("prompt").focus();
+      $("prompt").dispatchEvent(new Event("input"));
+    }));
+
+    await checkDevice();
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      navigator.serviceWorker.register("./sw.js").catch(err => log("Offline app cache registration failed: " + err.message));
+    }
+  </script>
+</body>
+</html>
